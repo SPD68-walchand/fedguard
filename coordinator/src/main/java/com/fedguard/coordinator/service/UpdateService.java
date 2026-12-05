@@ -23,24 +23,30 @@ public class UpdateService {
     private final RoundRepository rounds;
     private final ClientRepository clients;
     private final ClientUpdateRepository updates;
+    private final AggregationService aggregation;
     private final Path storageDir;
     private final int expectedBytes;
+    private final int minClients;
 
     public UpdateService(RoundRepository rounds,
                          ClientRepository clients,
                          ClientUpdateRepository updates,
+                         AggregationService aggregation,
                          @Value("${fedguard.storage-dir}") String storageDir,
-                         @Value("${fedguard.model-length}") int modelLength) {
+                         @Value("${fedguard.model-length}") int modelLength,
+                         @Value("${fedguard.min-clients}") int minClients) {
         this.rounds = rounds;
         this.clients = clients;
         this.updates = updates;
+        this.aggregation = aggregation;
         this.storageDir = Path.of(storageDir, "updates");
-        this.expectedBytes = modelLength * 4; // float32 = 4 bytes per weight
+        this.expectedBytes = modelLength * 4;   // float32 = 4 bytes per weight
+        this.minClients = minClients;
     }
 
     @Transactional
     public UpdateResponse store(Long roundId, Long clientId, int samples, byte[] body) {
-        Round round = rounds.findById(roundId)
+        Round round = rounds.findByIdForUpdate(roundId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Round not found"));
 
         if (round.getStatus() != RoundStatus.OPEN && round.getStatus() != RoundStatus.COLLECTING) {
@@ -67,13 +73,20 @@ public class UpdateService {
         } catch (IOException e) {
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Could not store update");
         }
-
         updates.save(new ClientUpdate(roundId, clientId, samples, file.toString()));
 
-        if (round.getStatus() == RoundStatus.OPEN) {
-            round.setStatus(RoundStatus.COLLECTING);
+        long count = updates.countByRoundId(roundId);
+        round.setStatus(RoundStatus.COLLECTING);
+
+        if (count >= minClients) {
+            round.setStatus(RoundStatus.AGGREGATING);
+            aggregation.aggregate(roundId);          // writes global-round-{id}.bin
+            round.setStatus(RoundStatus.CLOSED);
+            rounds.save(round);
+            rounds.save(new Round());                // next round starts OPEN
+        } else {
             rounds.save(round);
         }
-        return new UpdateResponse(roundId, clientId, updates.countByRoundId(roundId));
+        return new UpdateResponse(roundId, clientId, count);
     }
 }
