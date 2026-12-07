@@ -12,7 +12,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
-
+import com.fedguard.coordinator.repository.PublicKeyRepository;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -27,20 +27,26 @@ public class UpdateService {
     private final Path storageDir;
     private final int expectedBytes;
     private final int minClients;
+    private final PublicKeyRepository keys;
+    private final boolean secure;
 
     public UpdateService(RoundRepository rounds,
                          ClientRepository clients,
                          ClientUpdateRepository updates,
+                         PublicKeyRepository keys,
                          AggregationService aggregation,
                          @Value("${fedguard.storage-dir}") String storageDir,
                          @Value("${fedguard.model-length}") int modelLength,
-                         @Value("${fedguard.min-clients}") int minClients) {
+                         @Value("${fedguard.min-clients}") int minClients,
+                         @Value("${fedguard.secure-aggregation:false}") boolean secure) {
         this.rounds = rounds;
         this.clients = clients;
         this.updates = updates;
+        this.keys = keys;
         this.aggregation = aggregation;
         this.storageDir = Path.of(storageDir, "updates");
-        this.expectedBytes = modelLength * 4;   // float32 = 4 bytes per weight
+        this.secure = secure;
+        this.expectedBytes = modelLength * (secure ? 8 : 4);   // int64 masked, or float32 plain
         this.minClients = minClients;
     }
 
@@ -54,6 +60,14 @@ public class UpdateService {
         }
         if (!clients.existsById(clientId)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Client not registered");
+        }
+        if (secure) {
+            if (keys.countByRoundId(roundId) < minClients) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Key exchange not finished");
+            }
+            if (!keys.existsByRoundIdAndClientId(roundId, clientId)) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Client did not take part in the key exchange");
+            }
         }
         if (samples <= 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "samples must be positive");

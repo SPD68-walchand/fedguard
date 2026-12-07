@@ -7,6 +7,7 @@ x-client: &client
     NUM_CLIENTS: "3"
     ROUNDS: "10"
     DATA_DIR: /data
+    SECURE: "true"
   volumes:
     - ./data:/data:ro
 
@@ -38,6 +39,7 @@ services:
       SPRING_DATASOURCE_PASSWORD: fedguard
       FEDGUARD_STORAGE_DIR: /data
       FEDGUARD_MIN_CLIENTS: "3"
+      FEDGUARD_SECURE_AGGREGATION: "true"
     volumes:
       - ./data:/data
     ports:

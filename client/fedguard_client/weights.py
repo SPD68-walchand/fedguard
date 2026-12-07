@@ -21,3 +21,9 @@ def bytes_to_model(model, data: bytes) -> None:
             offset += n
     if offset != flat.size:
         raise ValueError(f"Expected {offset} weights but received {flat.size}")
+        
+def model_to_array(model) -> np.ndarray:
+    """All weights as one flat float32 array (same order as model_to_bytes)."""
+    return np.concatenate(
+        [p.detach().cpu().numpy().ravel() for p in model.state_dict().values()]
+    ).astype("<f4")

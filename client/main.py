@@ -1,19 +1,44 @@
+import base64
 import os
 import time
 
 import torch
 
 from fedguard_client import api
+from fedguard_client.crypto.keys import generate_keypair
+from fedguard_client.crypto.masking import mask_update
 from fedguard_client.data import load_shard
+from fedguard_client.fixedpoint import encode
 from fedguard_client.model import SmallCNN
 from fedguard_client.trainer import local_train
-from fedguard_client.weights import bytes_to_model, model_to_bytes
+from fedguard_client.weights import bytes_to_model, model_to_array, model_to_bytes
 
 NAME = os.getenv("CLIENT_NAME", "client1")
 INDEX = int(os.getenv("CLIENT_INDEX", "0"))
 NUM_CLIENTS = int(os.getenv("NUM_CLIENTS", "3"))
 ROUNDS = int(os.getenv("ROUNDS", "10"))
+SECURE = os.getenv("SECURE", "false").lower() == "true"
 POLL_SECONDS = 2
+
+
+def wait_for_keys(round_id):
+    """Polls until every participant has published a public key, then returns {clientId: key bytes}."""
+    while True:
+        data = api.get_keys(round_id)
+        if data["ready"]:
+            return {k["clientId"]: base64.b64decode(k["publicKey"]) for k in data["keys"]}
+        time.sleep(POLL_SECONDS)
+
+
+def build_payload(model, round_id, client_id, samples):
+    if not SECURE:
+        return model_to_bytes(model)
+    private, public = generate_keypair()          # fresh keys every round
+    api.post_key(round_id, client_id, public)
+    peers = wait_for_keys(round_id)
+    encoded = encode(model_to_array(model), samples)
+    masked = mask_update(encoded, client_id, private, peers, round_id)
+    return masked.astype("<u8").tobytes()
 
 
 def main():
@@ -28,7 +53,7 @@ def main():
             time.sleep(3)
 
     shard = load_shard(INDEX, NUM_CLIENTS)
-    print(f"[{NAME}] id={client_id}, {len(shard)} local samples", flush=True)
+    print(f"[{NAME}] id={client_id}, {len(shard)} local samples, secure={SECURE}", flush=True)
 
     model = SmallCNN()
     last_round = 0
@@ -46,8 +71,10 @@ def main():
             print(f"[{NAME}] cannot download model for round {round_id}: {e}", flush=True)
             time.sleep(POLL_SECONDS)
             continue
+
         local_train(model, shard)
-        resp = api.upload_update(round_id, client_id, len(shard), model_to_bytes(model))
+        payload = build_payload(model, round_id, client_id, len(shard))
+        resp = api.upload_update(round_id, client_id, len(shard), payload)
         print(f"[{NAME}] round {round_id}: upload -> {resp.status_code} {resp.text}", flush=True)
 
         last_round = round_id
