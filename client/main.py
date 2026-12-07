@@ -18,7 +18,15 @@ POLL_SECONDS = 2
 
 def main():
     torch.manual_seed(INDEX)
-    client_id = api.register(NAME)
+
+    client_id = None
+    while client_id is None:
+        try:
+            client_id = api.register(NAME)
+        except Exception as e:
+            print(f"[{NAME}] waiting for coordinator... ({e})", flush=True)
+            time.sleep(3)
+
     shard = load_shard(INDEX, NUM_CLIENTS)
     print(f"[{NAME}] id={client_id}, {len(shard)} local samples", flush=True)
 
@@ -32,7 +40,12 @@ def main():
             time.sleep(POLL_SECONDS)
             continue
 
-        bytes_to_model(model, api.download_model(round_id))
+        try:
+            bytes_to_model(model, api.download_model(round_id))
+        except Exception as e:
+            print(f"[{NAME}] cannot download model for round {round_id}: {e}", flush=True)
+            time.sleep(POLL_SECONDS)
+            continue
         local_train(model, shard)
         resp = api.upload_update(round_id, client_id, len(shard), model_to_bytes(model))
         print(f"[{NAME}] round {round_id}: upload -> {resp.status_code} {resp.text}", flush=True)

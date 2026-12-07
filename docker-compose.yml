@@ -1,3 +1,15 @@
+x-client: &client
+  build: ./client
+  depends_on:
+    - coordinator
+  environment: &client-env
+    COORDINATOR_URL: http://coordinator:8080
+    NUM_CLIENTS: "3"
+    ROUNDS: "10"
+    DATA_DIR: /data
+  volumes:
+    - ./data:/data:ro
+
 services:
   db:
     image: postgres:16
@@ -9,5 +21,48 @@ services:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fedguard"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  coordinator:
+    build: ./coordinator
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/fedguard
+      SPRING_DATASOURCE_USERNAME: fedguard
+      SPRING_DATASOURCE_PASSWORD: fedguard
+      FEDGUARD_STORAGE_DIR: /data
+      FEDGUARD_MIN_CLIENTS: "3"
+    volumes:
+      - ./data:/data
+    ports:
+      - "8080:8080"
+
+  client1:
+    <<: *client
+    environment:
+      <<: *client-env
+      CLIENT_NAME: client1
+      CLIENT_INDEX: "0"
+
+  client2:
+    <<: *client
+    environment:
+      <<: *client-env
+      CLIENT_NAME: client2
+      CLIENT_INDEX: "1"
+
+  client3:
+    <<: *client
+    environment:
+      <<: *client-env
+      CLIENT_NAME: client3
+      CLIENT_INDEX: "2"
+
 volumes:
   pgdata:
