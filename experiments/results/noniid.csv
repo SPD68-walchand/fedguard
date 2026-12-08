@@ -1,0 +1,61 @@
+setting,round,accuracy
+iid,1,0.9212
+iid,2,0.9841
+iid,3,0.9867
+iid,4,0.9896
+iid,5,0.9898
+iid,6,0.9894
+iid,7,0.9902
+iid,8,0.9907
+iid,9,0.9918
+iid,10,0.9918
+dir:0.5,1,0.9354
+dir:0.5,2,0.9753
+dir:0.5,3,0.9801
+dir:0.5,4,0.9847
+dir:0.5,5,0.9867
+dir:0.5,6,0.9882
+dir:0.5,7,0.9882
+dir:0.5,8,0.9893
+dir:0.5,9,0.9893
+dir:0.5,10,0.9877
+dir:0.1,1,0.5961
+dir:0.1,2,0.8963
+dir:0.1,3,0.9641
+dir:0.1,4,0.9605
+dir:0.1,5,0.9736
+dir:0.1,6,0.9716
+dir:0.1,7,0.9785
+dir:0.1,8,0.9746
+dir:0.1,9,0.9770
+dir:0.1,10,0.9810
+dir:0.1 + FedProx(mu=0.1),1,0.4678
+dir:0.1 + FedProx(mu=0.1),2,0.7867
+dir:0.1 + FedProx(mu=0.1),3,0.8469
+dir:0.1 + FedProx(mu=0.1),4,0.8986
+dir:0.1 + FedProx(mu=0.1),5,0.9159
+dir:0.1 + FedProx(mu=0.1),6,0.9250
+dir:0.1 + FedProx(mu=0.1),7,0.9510
+dir:0.1 + FedProx(mu=0.1),8,0.9525
+dir:0.1 + FedProx(mu=0.1),9,0.9629
+dir:0.1 + FedProx(mu=0.1),10,0.9651
+shard:2,1,0.3842
+shard:2,2,0.7658
+shard:2,3,0.8811
+shard:2,4,0.8660
+shard:2,5,0.9322
+shard:2,6,0.9617
+shard:2,7,0.9652
+shard:2,8,0.9723
+shard:2,9,0.9677
+shard:2,10,0.9730
+shard:2 + FedProx(mu=0.1),1,0.3699
+shard:2 + FedProx(mu=0.1),2,0.6202
+shard:2 + FedProx(mu=0.1),3,0.7382
+shard:2 + FedProx(mu=0.1),4,0.7874
+shard:2 + FedProx(mu=0.1),5,0.8127
+shard:2 + FedProx(mu=0.1),6,0.8813
+shard:2 + FedProx(mu=0.1),7,0.9313
+shard:2 + FedProx(mu=0.1),8,0.9532
+shard:2 + FedProx(mu=0.1),9,0.9527
+shard:2 + FedProx(mu=0.1),10,0.9540
