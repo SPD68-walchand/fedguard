@@ -17,6 +17,7 @@ from common import SmallCNN, load_mnist
 from fedguard_client.crypto.keys import generate_keypair
 from fedguard_client.crypto.masking import mask_update
 from fedguard_client.fixedpoint import decode_sum, encode
+from fedguard_client.privacy.dp import add_noise, clip_update
 from fedguard_client.weights import bytes_to_model
 
 MEAN, STD = 0.1307, 0.3081
@@ -102,6 +103,8 @@ def main():
     ap.add_argument("--trials", type=int, default=3)
     ap.add_argument("--steps", type=int, default=2000)
     ap.add_argument("--start", type=int, default=0, help="first MNIST test index")
+    ap.add_argument("--noise-mult", type=float, default=0.0,
+                    help="clip each client's gradient and add noise with multiplier z (0 = off)")
     args = ap.parse_args()
 
     _, test = load_mnist()
@@ -124,6 +127,10 @@ def main():
         ys = [torch.tensor([s[1]]) for s in samples]
         grads = [true_grads(model, xs[k], ys[k]) for k in range(3)]
         vecs = [flat(g).numpy().astype(np.float32) for g in grads]
+        if args.noise_mult > 0:
+            C = float(np.median([np.linalg.norm(v) for v in vecs]))
+            rng = np.random.default_rng(1000 + t)
+            vecs = [add_noise(clip_update(v, C)[0], C, args.noise_mult, 3, rng) for v in vecs]
 
         # What the coordinator would see with FedGuard: masked integers.
         masked = [mask_update(encode(vecs[k], 1), ids[k], pairs[ids[k]][0], pubs, round_id=1)
@@ -188,7 +195,8 @@ def main():
             if title:
                 ax.set_xlabel(title, fontsize=8)
     plt.tight_layout()
-    out = "results/gradient_inversion.png"
+    out = (f"results/gradient_inversion_z{args.noise_mult}.png"
+           if args.noise_mult > 0 else "results/gradient_inversion.png")
     plt.savefig(out, dpi=150)
     print(f"\nsaved {out}")
 

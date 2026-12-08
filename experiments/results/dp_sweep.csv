@@ -1,0 +1,7 @@
+setting,clip_norm,noise_multiplier,accuracy
+"no clip, no noise",0,0,0.9893
+clip only,10.559020042419434,0,0.9893
+clip + noise z=0.001,10.559020042419434,0.001,0.9887
+clip + noise z=0.003,10.559020042419434,0.003,0.9891
+clip + noise z=0.01,10.559020042419434,0.01,0.9877
+clip + noise z=0.03,10.559020042419434,0.03,0.9417
