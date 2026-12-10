@@ -1,0 +1,86 @@
+x-client: &client
+  build: ./client
+  depends_on:
+    - coordinator
+  volumes:
+    - ./data:/data:ro
+
+x-env: &env
+  COORDINATOR_URL: http://coordinator:8080
+  NUM_CLIENTS: "5"
+  ROUNDS: "2"
+  DATA_DIR: /data
+  PROTOCOL: dropout
+  SECURE: "false"
+  WAIT_LIMIT_SECONDS: "400"
+
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: fedguard
+      POSTGRES_USER: fedguard
+      POSTGRES_PASSWORD: fedguard
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fedguard"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  coordinator:
+    build: ./coordinator
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/fedguard
+      SPRING_DATASOURCE_USERNAME: fedguard
+      SPRING_DATASOURCE_PASSWORD: fedguard
+      FEDGUARD_STORAGE_DIR: /data
+      FEDGUARD_MIN_CLIENTS: "3"
+      FEDGUARD_EXPECTED_CLIENTS: "5"
+      FEDGUARD_SECURE_AGGREGATION: "false"
+      FEDGUARD_TIMEOUT_KEYS: "120"
+      FEDGUARD_TIMEOUT_SHARES: "60"
+      FEDGUARD_TIMEOUT_UPLOAD: "120"
+      FEDGUARD_TIMEOUT_UNMASK: "60"
+    volumes:
+      - ./data:/data
+    ports:
+      - "8080:8080"
+
+  client1:
+    <<: *client
+    environment:
+      <<: *env
+      CLIENT_NAME: client1
+      CLIENT_INDEX: "0"
+
+  client2:
+    <<: *client
+    environment:
+      <<: *env
+      CLIENT_NAME: client2
+      CLIENT_INDEX: "1"
+
+  client3:
+    <<: *client
+    environment:
+      <<: *env
+      CLIENT_NAME: client3
+      CLIENT_INDEX: "2"
+
+  client4:
+    <<: *client
+    environment:
+      <<: *env
+      CLIENT_NAME: client4
+      CLIENT_INDEX: "3"
+
+  client5:
+    <<: *client
+    environment:
+      <<: *env
+      CLIENT_NAME: client5
+      CLIENT_INDEX: "4"
+      KILL_AFTER: shares
