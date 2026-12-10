@@ -251,6 +251,9 @@ public final class RoundProtocol {
     public synchronized List<Long> participants() { return participants; }
     public synchronized List<Long> survivors() { return survivors; }
     public synchronized List<Long> dropped() { return dropped; }
+    public synchronized int keyCount() { return keys.size(); }
+    public synchronized int uploadedCount() { return uploaded.size(); }
+    public synchronized int answeredCount() { return answered.size(); }
     public long roundId() { return roundId; }
 
     private Map<Long, Shamir.Share> parse(long helper, Map<Long, byte[]> msgs) {
