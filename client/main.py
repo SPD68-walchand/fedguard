@@ -19,13 +19,13 @@ INDEX = int(os.getenv("CLIENT_INDEX", "0"))
 NUM_CLIENTS = int(os.getenv("NUM_CLIENTS", "3"))
 ROUNDS = int(os.getenv("ROUNDS", "10"))
 SECURE = os.getenv("SECURE", "false").lower() == "true"
-CLIP_NORM = float(os.getenv("CLIP_NORM", "0"))              # 0 = no clipping
-NOISE_MULT = float(os.getenv("NOISE_MULTIPLIER", "0"))      # 0 = no noise
+PROTOCOL = os.getenv("PROTOCOL", "simple")          # simple | dropout
+CLIP_NORM = float(os.getenv("CLIP_NORM", "0"))
+NOISE_MULT = float(os.getenv("NOISE_MULTIPLIER", "0"))
 POLL_SECONDS = 2
 
 
 def wait_for_keys(round_id):
-    """Polls until every participant has published a public key, then returns {clientId: key bytes}."""
     while True:
         data = api.get_keys(round_id)
         if data["ready"]:
@@ -34,10 +34,9 @@ def wait_for_keys(round_id):
 
 
 def build_payload(flat, round_id, client_id, samples):
-    """flat = the weights to send, as a float32 array."""
     if not SECURE:
         return flat.astype("<f4").tobytes()
-    private, public = generate_keypair()          # fresh keys every round
+    private, public = generate_keypair()
     api.post_key(round_id, client_id, public)
     peers = wait_for_keys(round_id)
     masked = mask_update(encode(flat, samples), client_id, private, peers, round_id)
@@ -57,7 +56,7 @@ def main():
 
     shard = load_shard(INDEX, NUM_CLIENTS)
     print(f"[{NAME}] id={client_id}, {len(shard)} local samples, secure={SECURE}, "
-          f"clip={CLIP_NORM}, noise={NOISE_MULT}", flush=True)
+          f"protocol={PROTOCOL}, clip={CLIP_NORM}, noise={NOISE_MULT}", flush=True)
 
     model = SmallCNN()
     last_round = 0
@@ -65,7 +64,7 @@ def main():
 
     while completed < ROUNDS:
         round_id = api.current_round()["roundId"]
-        if round_id == last_round:          # already contributed; wait for the next round
+        if round_id == last_round:
             time.sleep(POLL_SECONDS)
             continue
 
@@ -78,16 +77,25 @@ def main():
 
         global_flat = model_to_array(model)
         local_train(model, shard)
-        flat = model_to_array(model)
 
+        if PROTOCOL == "dropout":
+            from fedguard_client.secure_client import run_round
+            log = lambda msg: print(f"[{NAME}] round {round_id}: {msg}", flush=True)
+            try:
+                run_round(NAME, client_id, round_id, model, len(shard), log)
+            except Exception as e:
+                print(f"[{NAME}] round {round_id} failed: {e}", flush=True)
+            last_round = round_id
+            completed += 1
+            continue
+
+        flat = model_to_array(model)
         if CLIP_NORM > 0:
             flat, norm = privatize(flat, global_flat, CLIP_NORM, NOISE_MULT, NUM_CLIENTS)
             print(f"[{NAME}] round {round_id}: update norm {norm:.3f}", flush=True)
-
         payload = build_payload(flat, round_id, client_id, len(shard))
         resp = api.upload_update(round_id, client_id, len(shard), payload)
         print(f"[{NAME}] round {round_id}: upload -> {resp.status_code} {resp.text}", flush=True)
-
         last_round = round_id
         completed += 1
 
