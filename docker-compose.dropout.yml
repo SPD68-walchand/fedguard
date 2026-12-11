@@ -8,7 +8,7 @@ x-client: &client
 x-env: &env
   COORDINATOR_URL: http://coordinator:8080
   NUM_CLIENTS: "5"
-  ROUNDS: "2"
+  ROUNDS: "${ROUNDS:-2}"
   DATA_DIR: /data
   PROTOCOL: dropout
   SECURE: "false"
@@ -76,6 +76,7 @@ services:
       <<: *env
       CLIENT_NAME: client4
       CLIENT_INDEX: "3"
+      KILL_AFTER: "${KILL4-}"
 
   client5:
     <<: *client
@@ -83,4 +84,4 @@ services:
       <<: *env
       CLIENT_NAME: client5
       CLIENT_INDEX: "4"
-      KILL_AFTER: shares
+      KILL_AFTER: "${KILL5-shares}"
